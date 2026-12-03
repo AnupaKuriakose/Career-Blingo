@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/crmdashboard.tsx","./src/components/outreachanalyzer.tsx","./src/components/trustscorecard.tsx","./src/lib/api.ts","./src/types/api.ts"],"version":"5.9.3"}
