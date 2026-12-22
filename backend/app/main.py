@@ -8,10 +8,11 @@ This is the file Uvicorn loads (`uvicorn app.main:app`). It wires together:
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import crm, health, outreach
+from app.api.routes import auth, crm, health, outreach, prep
+from app.api.routes.auth import get_current_user
 from app.core.config import get_settings
 from app.core.database import Base, engine
 
@@ -45,8 +46,10 @@ def create_app() -> FastAPI:
 
     # Register each router under `/api` so routes become `/api/health`, `/api/outreach/...`, etc.
     app.include_router(health.router, prefix=settings.api_prefix)
-    app.include_router(outreach.router, prefix=settings.api_prefix)
-    app.include_router(crm.router, prefix=settings.api_prefix)
+    app.include_router(auth.router, prefix=settings.api_prefix)
+    app.include_router(outreach.router, prefix=settings.api_prefix, dependencies=[Depends(get_current_user)])
+    app.include_router(crm.router, prefix=settings.api_prefix, dependencies=[Depends(get_current_user)])
+    app.include_router(prep.router, prefix=settings.api_prefix, dependencies=[Depends(get_current_user)])
     return app
 
 

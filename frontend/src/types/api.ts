@@ -159,3 +159,65 @@ export interface DashboardStats {
   duplicate_alerts_count: number;
   by_status: Record<string, number>;
 }
+
+export interface StarStory {
+  id: number;
+  title: string;
+  competency: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+  tags: string[];
+  confidence: number;
+  last_practiced_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CodingProblem {
+  id: number;
+  title: string;
+  platform: string;
+  url: string | null;
+  pattern: string;
+  difficulty: "Easy" | "Medium" | "Hard";
+  solution_notes: string | null;
+  complexity_notes: string | null;
+  mistakes_log: string | null;
+  confidence: number;
+  ease_factor: number;
+  interval_days: number;
+  repetitions: number;
+  next_review_at: string;
+  last_reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface InterviewRound {
+  id: number;
+  opportunity_id: number | null;
+  company_name: string;
+  round_name: string;
+  round_type: "coding" | "system_design" | "behavioral" | "mixed";
+  scheduled_at: string;
+  status: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface PrepScheduleItem {
+  day_label: string;
+  item_type: "coding_problem" | "star_story";
+  item_id: number;
+  title: string;
+  category: string;
+  confidence: number;
+  priority_reason: string;
+}
+
+export interface PrepScheduleResponse {
+  round: InterviewRound;
+  days_until: number;
+  items: PrepScheduleItem[];
+}

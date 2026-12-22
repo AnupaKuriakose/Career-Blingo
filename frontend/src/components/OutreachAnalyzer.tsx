@@ -4,6 +4,8 @@ import {
   AlertOctagon,
   Building2,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   FileText,
@@ -53,6 +55,8 @@ export function OutreachAnalyzer() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const [analysis, setAnalysis] = useState<OutreachAnalysisResponse | null>(null);
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [resultTab, setResultTab] = useState<"score" | "vendor" | "forensics" | "reply">("score");
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
   const [tone, setTone] = useState<"verify_first" | "interested" | "polite_decline">("verify_first");
   const [candidateName, setCandidateName] = useState("");
@@ -356,292 +360,357 @@ export function OutreachAnalyzer() {
               </div>
             )}
 
-            <TrustScoreCard
-              score={analysis.trust_score}
-              riskLevel={analysis.risk_level}
-              signals={analysis.signals}
-              analysisMode={analysis.extracted.analysis_mode}
-            />
-
-            {/* Extracted Intelligence & Forensics */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                <div className="mb-3 flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-indigo-400" />
-                  <h3 className="text-sm font-semibold text-white">Role & Vendor Intelligence</h3>
-                </div>
-                <p className="mb-3 text-xs text-slate-300">{analysis.extracted.summary}</p>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Recruiter</dt>
-                    <dd className="font-medium text-slate-100">
-                      {analysis.extracted.recruiter_name || "Unknown"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Placement Type</dt>
-                    <dd className="font-medium capitalize text-slate-100">
-                      {analysis.extracted.recruiter_type}
-                      {analysis.extracted.agency_name ? ` (${analysis.extracted.agency_name})` : ""}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">End Client</dt>
-                    <dd className="font-medium text-slate-100">
-                      {analysis.extracted.client_company || "Undisclosed"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Role</dt>
-                    <dd className="font-medium text-slate-100">
-                      {analysis.extracted.role_title || "Unspecified"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Quoted Rate</dt>
-                    <dd className="font-medium text-slate-100">
-                      {analysis.extracted.quoted_rate_min
-                        ? `$${analysis.extracted.quoted_rate_min.toLocaleString()}${
-                            analysis.extracted.quoted_rate_max &&
-                            analysis.extracted.quoted_rate_max !== analysis.extracted.quoted_rate_min
-                              ? `–$${analysis.extracted.quoted_rate_max.toLocaleString()}`
-                              : ""
-                          } (${analysis.extracted.rate_unit ?? ""})`
-                        : "Not quoted"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Work Mode / Loc</dt>
-                    <dd className="font-medium capitalize text-slate-100">
-                      {analysis.extracted.work_mode || "Unspecified"}
-                      {analysis.extracted.location ? ` · ${analysis.extracted.location}` : ""}
-                    </dd>
-                  </div>
-                </dl>
-
-                {analysis.extracted.vendor_layer_clues.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {analysis.extracted.vendor_layer_clues.map((clue) => (
-                      <span
-                        key={clue}
-                        className="rounded border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-300"
-                      >
-                        {clue}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {analysis.extracted.missing_fields.length > 0 && (
-                  <div className="mt-3 border-t border-slate-800 pt-2.5">
-                    <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                      Missing Info
-                    </span>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {analysis.extracted.missing_fields.map((field) => (
-                        <span
-                          key={field}
-                          className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-amber-300"
-                        >
-                          {field.replace("_", " ")}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                <div className="mb-3 flex items-center gap-2">
-                  <MailWarning className="h-4 w-4 text-indigo-400" />
-                  <h3 className="text-sm font-semibold text-white">Email & Domain Forensics</h3>
-                </div>
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Sender</dt>
-                    <dd className="truncate font-mono text-slate-100">
-                      {analysis.forensics.sender_email || "Not provided"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Reply-To Domain</dt>
-                    <dd className="font-mono text-slate-100">
-                      {analysis.forensics.reply_to_domain || "—"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Header Mismatch</dt>
-                    <dd
-                      className={
-                        analysis.forensics.header_domain_mismatch
-                          ? "font-semibold text-rose-400"
-                          : "text-emerald-400"
-                      }
-                    >
-                      {analysis.forensics.header_domain_mismatch ? "Mismatch Detected" : "None"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">SPF / DKIM / DMARC</dt>
-                    <dd className="font-mono text-slate-200">
-                      {analysis.forensics.spf_status} / {analysis.forensics.dkim_status} /{" "}
-                      {analysis.forensics.dmarc_status}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Domain Age (RDAP)</dt>
-                    <dd className="text-slate-100">
-                      {analysis.forensics.domain_age_days !== null
-                        ? `${analysis.forensics.domain_age_days} days`
-                        : analysis.forensics.network_checks_performed
-                          ? "Unavailable"
-                          : "Offline / Skipped"}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-4 border-t border-slate-800 pt-3">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                    <Building2 className="h-3.5 w-3.5 text-indigo-400" />
-                    One-Click External Verification
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={analysis.verification_links.glassdoor}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
-                    >
-                      Glassdoor <ExternalLink className="h-3 w-3" />
-                    </a>
-                    <a
-                      href={analysis.verification_links.linkedin_company}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
-                    >
-                      LinkedIn Co. <ExternalLink className="h-3 w-3" />
-                    </a>
-                    {analysis.verification_links.linkedin_recruiter && (
-                      <a
-                        href={analysis.verification_links.linkedin_recruiter}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
-                      >
-                        Recruiter <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                    <a
-                      href={analysis.verification_links.levels_fyi}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
-                    >
-                      Levels.fyi <ExternalLink className="h-3 w-3" />
-                    </a>
-                    <a
-                      href={analysis.verification_links.blind}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
-                    >
-                      Blind <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Smart Reply Drafter */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Send className="h-4 w-4 text-indigo-400" />
-                  <h3 className="text-sm font-semibold text-white">
-                    Gap-Aware Reply & Verification Questions
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={tone}
-                    onChange={(e) =>
-                      setTone(e.target.value as "verify_first" | "interested" | "polite_decline")
-                    }
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-3.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-white">Trust & Analysis</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      analysis.risk_level === "low"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : analysis.risk_level === "medium"
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-rose-500/15 text-rose-300"
+                    }`}
                   >
-                    <option value="verify_first">Tone: Verify Before Resume</option>
-                    <option value="interested">Tone: Interested + Questions</option>
-                    <option value="polite_decline">Tone: Polite Decline</option>
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!analysis.message_id || draftMutation.isPending}
-                    onClick={() => draftMutation.mutate()}
-                    className="rounded-lg border border-indigo-500/50 bg-indigo-600/20 px-3 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
-                  >
-                    {draftMutation.isPending ? "Updating..." : "Regenerate"}
-                  </button>
+                    {analysis.trust_score}/100 · {analysis.risk_level.toUpperCase()} RISK
+                  </span>
                 </div>
-              </div>
-
-              <div className="mt-3 space-y-1.5">
-                {analysis.extracted.recommended_questions.map((q) => (
-                  <label
-                    key={q}
-                    className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-800/80 bg-slate-950/50 px-3 py-2 text-xs text-slate-300"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedQuestions.includes(q)}
-                      onChange={() => toggleQuestion(q)}
-                      className="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-600"
-                    />
-                    <span>{q}</span>
-                  </label>
-                ))}
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Your name (sign-off)"
-                  value={candidateName}
-                  onChange={(e) => setCandidateName(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500"
-                />
-                <input
-                  type="text"
-                  placeholder="Optional extra note (e.g. availability)"
-                  value={extraNote}
-                  onChange={(e) => setExtraNote(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500"
-                />
-              </div>
-
-              <div className="relative mt-3">
-                <textarea
-                  rows={8}
-                  value={draftBody}
-                  onChange={(e) => setDraftBody(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs leading-relaxed text-slate-100 focus:border-indigo-500 focus:outline-none"
-                />
                 <button
                   type="button"
-                  onClick={copyDraft}
-                  className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                  onClick={() => setIsExpanded((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
                 >
-                  {copied ? (
+                  {isExpanded ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied
+                      Collapse <ChevronUp className="h-3.5 w-3.5" />
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" /> Copy
+                      Expand <ChevronDown className="h-3.5 w-3.5" />
                     </>
                   )}
                 </button>
               </div>
+
+              {isExpanded && (
+                <div className="p-4 space-y-4">
+                  {/* Mini-tabs */}
+                  <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-950 p-1">
+                    {[
+                      { id: "score", label: "Explainable Trust Score" },
+                      { id: "vendor", label: "Role & Vendor Intelligence" },
+                      { id: "forensics", label: "Email & Domain" },
+                      { id: "reply", label: "Gap-Aware Reply & Questions" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setResultTab(tab.id as "score" | "vendor" | "forensics" | "reply")}
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                          resultTab === tab.id
+                            ? "bg-indigo-600 text-white"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {resultTab === "score" && (
+                    <TrustScoreCard
+                      score={analysis.trust_score}
+                      riskLevel={analysis.risk_level}
+                      signals={analysis.signals}
+                      analysisMode={analysis.extracted.analysis_mode}
+                    />
+                  )}
+
+                  {resultTab === "vendor" && (
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                      <div className="mb-3 flex items-center gap-2">
+                        <Layers className="h-4 w-4 text-indigo-400" />
+                        <h3 className="text-sm font-semibold text-white">Role & Vendor Intelligence</h3>
+                      </div>
+                      <p className="mb-3 text-xs text-slate-300">{analysis.extracted.summary}</p>
+                      <dl className="space-y-1.5 text-xs">
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Recruiter</dt>
+                          <dd className="font-medium text-slate-100">
+                            {analysis.extracted.recruiter_name || "Unknown"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Placement Type</dt>
+                          <dd className="font-medium capitalize text-slate-100">
+                            {analysis.extracted.recruiter_type}
+                            {analysis.extracted.agency_name ? ` (${analysis.extracted.agency_name})` : ""}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">End Client</dt>
+                          <dd className="font-medium text-slate-100">
+                            {analysis.extracted.client_company || "Undisclosed"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Role</dt>
+                          <dd className="font-medium text-slate-100">
+                            {analysis.extracted.role_title || "Unspecified"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Quoted Rate</dt>
+                          <dd className="font-medium text-slate-100">
+                            {analysis.extracted.quoted_rate_min
+                              ? `$${analysis.extracted.quoted_rate_min.toLocaleString()}${
+                                  analysis.extracted.quoted_rate_max &&
+                                  analysis.extracted.quoted_rate_max !== analysis.extracted.quoted_rate_min
+                                    ? `–$${analysis.extracted.quoted_rate_max.toLocaleString()}`
+                                    : ""
+                                } (${analysis.extracted.rate_unit ?? ""})`
+                              : "Not quoted"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Work Mode / Loc</dt>
+                          <dd className="font-medium capitalize text-slate-100">
+                            {analysis.extracted.work_mode || "Unspecified"}
+                            {analysis.extracted.location ? ` · ${analysis.extracted.location}` : ""}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {analysis.extracted.vendor_layer_clues.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {analysis.extracted.vendor_layer_clues.map((clue) => (
+                            <span
+                              key={clue}
+                              className="rounded border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-300"
+                            >
+                              {clue}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {analysis.extracted.missing_fields.length > 0 && (
+                        <div className="mt-3 border-t border-slate-800 pt-2.5">
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                            Missing Info
+                          </span>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {analysis.extracted.missing_fields.map((field) => (
+                              <span
+                                key={field}
+                                className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-amber-300"
+                              >
+                                {field.replace("_", " ")}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {resultTab === "forensics" && (
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                      <div className="mb-3 flex items-center gap-2">
+                        <MailWarning className="h-4 w-4 text-indigo-400" />
+                        <h3 className="text-sm font-semibold text-white">Email & Domain Forensics</h3>
+                      </div>
+                      <dl className="space-y-1.5 text-xs">
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Sender</dt>
+                          <dd className="truncate font-mono text-slate-100">
+                            {analysis.forensics.sender_email || "Not provided"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Reply-To Domain</dt>
+                          <dd className="font-mono text-slate-100">
+                            {analysis.forensics.reply_to_domain || "—"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Header Mismatch</dt>
+                          <dd
+                            className={
+                              analysis.forensics.header_domain_mismatch
+                                ? "font-semibold text-rose-400"
+                                : "text-emerald-400"
+                            }
+                          >
+                            {analysis.forensics.header_domain_mismatch ? "Mismatch Detected" : "None"}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">SPF / DKIM / DMARC</dt>
+                          <dd className="font-mono text-slate-200">
+                            {analysis.forensics.spf_status} / {analysis.forensics.dkim_status} /{" "}
+                            {analysis.forensics.dmarc_status}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-400">Domain Age (RDAP)</dt>
+                          <dd className="text-slate-100">
+                            {analysis.forensics.domain_age_days !== null
+                              ? `${analysis.forensics.domain_age_days} days`
+                              : analysis.forensics.network_checks_performed
+                                ? "Unavailable"
+                                : "Offline / Skipped"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-4 border-t border-slate-800 pt-3">
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                          <Building2 className="h-3.5 w-3.5 text-indigo-400" />
+                          One-Click External Verification
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <a
+                            href={analysis.verification_links.glassdoor}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                          >
+                            Glassdoor <ExternalLink className="h-3 w-3" />
+                          </a>
+                          <a
+                            href={analysis.verification_links.linkedin_company}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                          >
+                            LinkedIn Co. <ExternalLink className="h-3 w-3" />
+                          </a>
+                          {analysis.verification_links.linkedin_recruiter && (
+                            <a
+                              href={analysis.verification_links.linkedin_recruiter}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                            >
+                              Recruiter <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                          <a
+                            href={analysis.verification_links.levels_fyi}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                          >
+                            Levels.fyi <ExternalLink className="h-3 w-3" />
+                          </a>
+                          <a
+                            href={analysis.verification_links.blind}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:border-indigo-500"
+                          >
+                            Blind <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {resultTab === "reply" && (
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <Send className="h-4 w-4 text-indigo-400" />
+                          <h3 className="text-sm font-semibold text-white">
+                            Gap-Aware Reply & Verification Questions
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={tone}
+                            onChange={(e) =>
+                              setTone(e.target.value as "verify_first" | "interested" | "polite_decline")
+                            }
+                            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
+                          >
+                            <option value="verify_first">Tone: Verify Before Resume</option>
+                            <option value="interested">Tone: Interested + Questions</option>
+                            <option value="polite_decline">Tone: Polite Decline</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={!analysis.message_id || draftMutation.isPending}
+                            onClick={() => draftMutation.mutate()}
+                            className="rounded-lg border border-indigo-500/50 bg-indigo-600/20 px-3 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
+                          >
+                            {draftMutation.isPending ? "Updating..." : "Regenerate"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 space-y-1.5">
+                        {analysis.extracted.recommended_questions.map((q) => (
+                          <label
+                            key={q}
+                            className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-800/80 bg-slate-950/50 px-3 py-2 text-xs text-slate-300"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedQuestions.includes(q)}
+                              onChange={() => toggleQuestion(q)}
+                              className="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-600"
+                            />
+                            <span>{q}</span>
+                          </label>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-3">
+                        <input
+                          type="text"
+                          placeholder="Your name (sign-off)"
+                          value={candidateName}
+                          onChange={(e) => setCandidateName(e.target.value)}
+                          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Optional extra note (e.g. availability)"
+                          value={extraNote}
+                          onChange={(e) => setExtraNote(e.target.value)}
+                          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+                        />
+                      </div>
+
+                      <div className="relative mt-3">
+                        <textarea
+                          rows={8}
+                          value={draftBody}
+                          onChange={(e) => setDraftBody(e.target.value)}
+                          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs leading-relaxed text-slate-100 focus:border-indigo-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={copyDraft}
+                          className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                        >
+                          {copied ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" /> Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}

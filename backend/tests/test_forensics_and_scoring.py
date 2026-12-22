@@ -66,3 +66,22 @@ Maya Patel
     assert forensics.is_free_webmail is False
     assert risk_level == "low"
     assert score >= 80
+
+
+def test_reply_generator_tones_and_questions():
+    from app.schemas.outreach import ExtractedOutreachData
+    from app.services.reply_generator import build_reply_draft
+
+    extracted = ExtractedOutreachData(
+        recruiter_name="Priya Nair",
+        role_title="Senior Python Engineer",
+        recommended_questions=["What is the W2/C2C rate?", "Who is the end client?"],
+    )
+    verify_draft = build_reply_draft(extracted, tone="verify_first", candidate_name="Alex")
+    assert "Hi Priya," in verify_draft
+    assert "1. What is the W2/C2C rate?" in verify_draft
+    assert "Alex" in verify_draft
+
+    decline_draft = build_reply_draft(extracted, tone="polite_decline", candidate_name="Alex")
+    assert "pass on this opportunity" in decline_draft
+    assert "What is the W2/C2C rate?" not in decline_draft

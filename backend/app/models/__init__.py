@@ -1,4 +1,13 @@
-from app.models.entities import Company, Opportunity, OutreachMessage, Recruiter, ReplyDraft
+from app.models.entities import (
+    CodingProblem,
+    Company,
+    InterviewRound,
+    Opportunity,
+    OutreachMessage,
+    Recruiter,
+    ReplyDraft,
+    StarStory,
+)
 
 __all__ = [
     "Company",
@@ -6,4 +15,7 @@ __all__ = [
     "Opportunity",
     "OutreachMessage",
     "ReplyDraft",
+    "StarStory",
+    "CodingProblem",
+    "InterviewRound",
 ]

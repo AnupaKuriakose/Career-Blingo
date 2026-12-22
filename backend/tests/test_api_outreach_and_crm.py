@@ -36,6 +36,9 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_settings] = override_get_settings
 
     with TestClient(app) as test_client:
+        login_resp = test_client.post("/api/auth/login", json={"username": "alex_rivera", "password": "blingo123"})
+        token = login_resp.json()["access_token"]
+        test_client.headers.update({"Authorization": f"Bearer {token}"})
         yield test_client
 
 

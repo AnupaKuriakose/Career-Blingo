@@ -7,7 +7,7 @@ and type-checking for every column on a model.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -135,3 +135,65 @@ class ReplyDraft(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     outreach_message: Mapped[OutreachMessage] = relationship(back_populates="reply_drafts")
+
+
+class StarStory(Base):
+    """Personal behavioral STAR story mapped to interview competencies."""
+
+    __tablename__ = "star_stories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    competency: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    situation: Mapped[str] = mapped_column(Text, nullable=False)
+    task: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    result: Mapped[str] = mapped_column(Text, nullable=False)
+    tags_json: Mapped[list] = mapped_column(JSONVariant, default=list, nullable=False)
+    confidence: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class CodingProblem(Base):
+    """Saved coding/system-design problem with SM-2 spaced repetition state."""
+
+    __tablename__ = "coding_problems"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    platform: Mapped[str] = mapped_column(String(64), default="LeetCode", nullable=False)
+    url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    pattern: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    difficulty: Mapped[str] = mapped_column(String(32), default="Medium", nullable=False)
+    solution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    complexity_notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mistakes_log: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+
+    # SM-2 Spaced Repetition fields
+    ease_factor: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    repetitions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_review_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class InterviewRound(Base):
+    """Upcoming or completed interview round linked optionally to a CRM Opportunity."""
+
+    __tablename__ = "interview_rounds"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    opportunity_id: Mapped[int | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True)
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    round_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    round_type: Mapped[str] = mapped_column(String(64), default="mixed", nullable=False)
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(32), default="upcoming", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    opportunity: Mapped[Opportunity | None] = relationship()
