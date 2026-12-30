@@ -142,3 +142,56 @@ Whenever you want to add a new feature to the `.NET 10` backend, follow this exa
    - Put reusable logic in a `Services/*.cs` class. If it needs `IHttpClientFactory` or `IConfiguration`, register it in `Program.cs` with `builder.Services.AddScoped<YourService>();`.
 5. **HTTP Endpoint + Test (`Controllers/` + `CareerBlingo.Tests/`)**
    - Add a `[Authorize]` controller method (`[HttpGet]`, `[HttpPost]`, etc.) that injects `AppDbContext` + your service, then add an xUnit test in `CareerBlingoTests.cs` and run `dotnet test --no-restore`.
+
+---
+
+## 9. How JWT Authentication Works With React
+
+### What Is a JWT?
+A **JWT (JSON Web Token)** is a signed string with 3 Base64-encoded parts separated by dots:
+```text
+HEADER.PAYLOAD.SIGNATURE
+```
+- **Header:** Algorithm (`HS256`) and token type (`JWT`).
+- **Payload:** Claims about the user (`sub: "alex_rivera"`, `role: "candidate"`, `exp: <24h timestamp>`). *(Readable by anyone—never put passwords or secrets inside a JWT.)*
+- **Signature:** Cryptographic hash created using `JWT_SECRET` on the backend. If anyone tampers with the payload, the signature check fails and `.NET` returns `401 Unauthorized`.
+
+### Step-by-Step Flow in Career Blingo
+1. **Login (`LoginPage.tsx` → `AuthController.Login`):**
+   - User clicks a demo account (`alex_rivera` / `blingo123`) and submits.
+   - `api.login()` sends `POST /api/auth/login`.
+   - `AuthController` verifies the credentials, signs a 24-hour `HS256` JWT, and returns `{ access_token, user }`.
+2. **Store Token (`frontend/src/lib/api.ts`):**
+   - `api.login()` saves `access_token` in `localStorage` under `cb_access_token` and `user` under `cb_user`.
+3. **Send Token on Every API Call (`api.ts` → `[Authorize]`):**
+   - `request()` reads `cb_access_token` from `localStorage` and attaches `Authorization: Bearer <token>` to every `fetch()` call.
+   - `.NET` middleware (`UseAuthentication()` + `UseAuthorization()`) validates the signature and expiration before `OutreachController`, `CrmController`, or `PrepController` runs.
+4. **Sign Out (`App.tsx`):**
+   - Clicking **Sign Out** calls `clearAuth()` (removes `cb_access_token` and `cb_user` from `localStorage`) and renders `LoginPage` again.
+
+---
+
+## 10. Sample Request Flowchart (`POST /api/outreach/analyze`)
+
+```mermaid
+flowchart TD
+    UI["1. frontend/src/components/OutreachAnalyzer.tsx\nClicks 'Analyze & Vet'"]
+    API["2. frontend/src/lib/api.ts\nAttaches 'Authorization: Bearer <JWT>' -> POST /api/outreach/analyze"]
+    MW["3. backend-dotnet/CareerBlingo.Api/Program.cs\nUseCors() -> UseAuthentication() -> UseAuthorization()"]
+    REQ_DTO["4. Dtos/ApiDtos.cs\nDeserializes JSON into AnalyzeOutreachRequest"]
+    CTRL["5. Controllers/OutreachController.cs\nAnalyzePaste() validates input & calls RunPipelineAsync()"]
+
+    DOC["6. Services/DocumentParserService.cs\nParsePastedText() -> ParsedDocument"]
+    AI["7. Services/AiExtractorService.cs\nExtractAsync() -> ExtractedOutreachDataDto (Gemini / Heuristic)"]
+    FOR["8. Services/ForensicsService.cs\nAnalyzeAsync() -> ForensicsReportDto (Headers, DNS, RDAP)"]
+    DUP["9. OutreachController.FindDuplicatesAsync()\nQueries AppDbContext.Opportunities for matching role/company"]
+    SCORE["10. Services/ScoringAndReplyService.cs\nComputeTrustScore() + BuildReplyDraft() + BuildVerificationLinks()"]
+
+    EF["11. Data/AppDbContext.cs + Models/Entities.cs\nSaves Company, Recruiter, Opportunity, OutreachMessage"]
+    DB[("12. Neon PostgreSQL\nStores rows + jsonb columns")]
+    RES_DTO["13. Dtos/ApiDtos.cs\nReturns OutreachAnalysisResponseDto as JSON -> React UI"]
+
+    UI --> API --> MW --> REQ_DTO --> CTRL
+    CTRL --> DOC --> AI --> FOR --> DUP --> SCORE --> EF --> DB
+    DB --> EF --> RES_DTO --> UI
+```
