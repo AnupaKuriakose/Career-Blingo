@@ -80,3 +80,65 @@ In .NET 10, [Program.cs](file:///c:/Users/CSPV/Work/Career%20Blingo/backend-dotn
    - Network calls (Neon PostgreSQL queries, Gemini API, RDAP, DNS) use `await`. While waiting on the network, the .NET thread is freed to handle other incoming requests, giving high throughput with few threads.
 5. **Connection Pooling:**
    - Opening a new PostgreSQL TCP+TLS connection takes ~50–150ms. **Npgsql** automatically maintains a **connection pool** so `AppDbContext` reuses warm connections across requests.
+
+---
+
+## 7. File-to-File Wiring & Request Map
+
+### Dependency Wiring (`Program.cs` → Controllers → Services → `AppDbContext`)
+
+```mermaid
+flowchart TD
+    Program["Program.cs\n(Registers DI: AppDbContext, IHttpClientFactory, ForensicsService, AiExtractorService)"]
+
+    Program --> Health["HealthController\n(AppDbContext)"]
+    Program --> Auth["AuthController\n(IConfiguration)"]
+    Program --> Outreach["OutreachController\n(AppDbContext, AiExtractorService, ForensicsService)"]
+    Program --> Crm["CrmController\n(AppDbContext)"]
+    Program --> Prep["PrepController\n(AppDbContext)"]
+
+    Outreach --> DocParser["DocumentParserService (static)"]
+    Outreach --> AiExt["AiExtractorService\n(IHttpClientFactory, IConfiguration)"]
+    Outreach --> Forensics["ForensicsService\n(IHttpClientFactory, IConfiguration)"]
+    Outreach --> Scoring["ScoringAndReplyService (static)"]
+
+    Prep --> SM2["SpacedRepetitionService (static)"]
+
+    Health --> DB[("AppDbContext -> Neon PostgreSQL")]
+    Outreach --> DB
+    Crm --> DB
+    Prep --> DB
+```
+
+### Request-by-Request Execution Path
+
+| HTTP Request | Controller & Method | Services Called | Database Tables Touched |
+| :--- | :--- | :--- | :--- |
+| `GET /api/health` | `HealthController.Get()` | *(none)* | `SELECT 1` |
+| `POST /api/auth/login` | `AuthController.Login()` | *(none — signs HS256 JWT)* | *(none)* |
+| `GET /api/auth/me` | `AuthController.Me()` | *(none — reads JWT claims)* | *(none)* |
+| `POST /api/outreach/analyze` | `OutreachController.AnalyzePaste()` | `DocumentParserService.ParsePastedText` → `AiExtractorService.ExtractAsync` → `ForensicsService.AnalyzeAsync` → `ScoringAndReplyService.ComputeTrustScore` + `BuildReplyDraft` + `BuildVerificationLinks` | `companies`, `recruiters`, `opportunities`, `outreach_messages` |
+| `POST /api/outreach/analyze-file` | `OutreachController.AnalyzeFile()` | `DocumentParserService.ParseEmlBytes` / `ParsePdfBytes` → *(same pipeline)* | `companies`, `recruiters`, `opportunities`, `outreach_messages` |
+| `POST /api/outreach/reply-draft` | `OutreachController.CreateReplyDraft()` | `ScoringAndReplyService.BuildReplyDraft` | `outreach_messages` (read), `reply_drafts` (insert) |
+| `GET /api/crm/stats` | `CrmController.GetStats()` | *(none — direct EF Core LINQ)* | `outreach_messages`, `opportunities`, `recruiters`, `companies` |
+| `GET/PATCH/DELETE /api/crm/opportunities` | `CrmController` | *(none — direct EF Core LINQ)* | `opportunities`, `companies`, `recruiters`, `outreach_messages` |
+| `GET/POST/PATCH/DELETE /api/prep/stories` | `PrepController` | *(none — direct EF Core LINQ)* | `star_stories` |
+| `POST /api/prep/problems/{id}/review` | `PrepController.ReviewProblem()` | `SpacedRepetitionService.ComputeSm2` | `coding_problems` |
+| `GET /api/prep/rounds/{id}/schedule` | `PrepController.GetSchedule()` | *(EF Core + priority sort)* | `interview_rounds`, `coding_problems`, `star_stories` |
+
+---
+
+## 8. Junior Dev Recipe: How to Add a New Feature in 5 Steps
+
+Whenever you want to add a new feature to the `.NET 10` backend, follow this exact 5-file checklist in order:
+
+1. **Database Table (`Models/Entities.cs`)**
+   - Add a C# class (or new property) with `[Table("...")]` and `[Column("...")]`.
+2. **Register in DbContext (`Data/AppDbContext.cs`)**
+   - Add `public DbSet<YourEntity> YourEntities => Set<YourEntity>();` and any foreign key / `jsonb` rules in `OnModelCreating`.
+3. **API Contract (`Dtos/ApiDtos.cs`)**
+   - Create Request/Response DTOs with `[JsonPropertyName("snake_case")]` so the React frontend receives the exact JSON keys it expects.
+4. **Business Logic (`Services/` + `Program.cs`)**
+   - Put reusable logic in a `Services/*.cs` class. If it needs `IHttpClientFactory` or `IConfiguration`, register it in `Program.cs` with `builder.Services.AddScoped<YourService>();`.
+5. **HTTP Endpoint + Test (`Controllers/` + `CareerBlingo.Tests/`)**
+   - Add a `[Authorize]` controller method (`[HttpGet]`, `[HttpPost]`, etc.) that injects `AppDbContext` + your service, then add an xUnit test in `CareerBlingoTests.cs` and run `dotnet test --no-restore`.
